@@ -79,6 +79,25 @@ impl Settings {
         Ok(s)
     }
 
+    /// Preset JSON in the web preview's format (`bg-removal-preset.json`), so files saved by the
+    /// app load in the web page and in `render.py` too.
+    pub fn to_preset_json(&self, video_size: Option<(u32, u32)>) -> String {
+        let mut o = serde_json::json!({
+            "effect": "keep-object-background-removal",
+            "version": 1,
+            "threshold": round(self.threshold),
+            "softness": round(self.softness),
+            "grow": round(self.grow),
+            "feather": round(self.feather),
+            "smoothing": round(self.smoothing),
+            "keepFeather": round(self.keep_feather),
+        });
+        if let Some((w, h)) = video_size {
+            o["videoSize"] = serde_json::json!([w, h]);
+        }
+        serde_json::to_string_pretty(&o).expect("preset json")
+    }
+
     /// Load a preset file from disk.
     pub fn load_preset(path: &Path) -> Result<Self> {
         let text = std::fs::read_to_string(path).map_err(|source| Error::Io {
@@ -89,9 +108,28 @@ impl Settings {
     }
 }
 
+/// f32 → f64 rounded to 4 decimals, so 0.12f32 is written as 0.12, not 0.11999999731779099.
+fn round(v: f32) -> f64 {
+    (v as f64 * 10_000.0).round() / 10_000.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preset_round_trip() {
+        let s = Settings {
+            threshold: 0.62,
+            grow: -3.0,
+            keep_feather: 2.5,
+            ..Settings::default()
+        };
+        let json = s.to_preset_json(Some((1920, 1080)));
+        assert!(json.contains("\"softness\": 0.12"), "{json}");
+        assert!(json.contains("\"effect\": \"keep-object-background-removal\""));
+        assert_eq!(Settings::from_preset_json(&json).unwrap(), s);
+    }
 
     #[test]
     fn defaults_match_reference() {

@@ -7,6 +7,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- README: how to install and run the app on Mac and Windows, and how to use it.
+- CI builds the app on every push: a macOS `.app` (zip) and a Windows installer (`.exe`),
+  downloadable from the run's Artifacts.
+- `tools/build-app-windows.ps1` to build the Windows installer locally.
+
+### Added
+- **Desktop app (Tauri 2), first version** (`app/`): open a video by drag-and-drop or
+  File → Open; Result / Matte / Overlay views; play, scrub, frame stepping; Person and keep
+  sliders; preview backgrounds (transparent, colour, blurred, image); presets load/save/reset
+  (compatible with `bg-removal-preset.json`).
+- **Keep-area tools:** Brush, Box, Polygon and Lasso, in Keep or Remove mode, brush size, undo/redo,
+  clear, load/save `keep_mask.png`; `keep_mask.png` and the preset next to a video load automatically.
+- **Export** from the app: ProRes 4444 `.mov` with alpha + audio, whole clip or In→Out (I/O keys),
+  size estimate, progress with fps and time left, Cancel, Show in Finder/Explorer.
+- `bgr-engine::preview::PreviewSession`: random-access preview frames computed with the export's
+  own matte code, so the preview matches the export (parity test: ≤1/255 on every checked frame).
+- `tools/install-app-mac.sh`: builds the app and installs it as
+  `/Applications/Background Removal.app` (double-click to start). App icon added.
+- `bgr-engine::keep::save`, `Settings::to_preset_json`, `RenderOptions::keep_matte`.
+
+### Added
 - GitHub Actions CI (`.github/workflows/ci.yml`): converts the model once on Linux, then builds,
   lints and tests on **Windows and macOS** (unit, golden vs MediaPipe, end-to-end render, CLI smoke
   test) and uploads the `bgr` command-line binaries as build artifacts.

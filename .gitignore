@@ -23,3 +23,7 @@ models/*.onnx
 .env
 .venv/
 __pycache__/
+
+# Tauri
+app/src-tauri/gen/
+app/ui/dist/

@@ -60,6 +60,7 @@ fn renders_prores_4444_with_alpha_and_audio() {
         video: input,
         output: output.clone(),
         keep_mask: Some(root().join("reference/sample-keep-mask.png")),
+        keep_matte: None,
         settings: Settings::default(),
         model,
         range: Range {
@@ -121,6 +122,7 @@ fn cancel_deletes_partial_output() {
         video: root().join("reference/sample.mp4"),
         output: output.clone(),
         keep_mask: None,
+        keep_matte: None,
         settings: Settings::default(),
         model,
         range: Range::default(),

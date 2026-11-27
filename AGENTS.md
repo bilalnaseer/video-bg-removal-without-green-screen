@@ -61,6 +61,44 @@ Requirements on a developer machine: Rust (stable, via rustup), ffmpeg + ffprobe
 
 Newest first. One entry per change set.
 
+### 2026-11-28 — Run instructions + app builds in CI
+- `README.md` rewritten around running the app: Mac and Windows, each with "download from CI" and
+  "build it yourself", ffmpeg install, the unsigned-app warnings (Gatekeeper "Open Anyway" /
+  SmartScreen "Run anyway"), a usage guide with all tool shortcuts, and a developer section.
+- CI: new `app` job (macOS → zipped `.app`, Windows → NSIS installer `.exe`, uploaded as artifacts
+  for 14 days). The `test` job now excludes `bgr-app`, because compiling the app crate needs the built
+  UI (`app/ui/dist`); the app job runs `npm run build` first, then clippy on `bgr-app`.
+- `tools/build-app-windows.ps1` (builds the installer on a Windows PC). Fixed a clippy lint in
+  `preview.rs` (`as_chunks`).
+- Known gaps: the macOS build is Apple Silicon only (`macos-latest`); downloads from a private repo
+  need repo access; no signing; Windows needs ffmpeg on PATH (winget adds it to the user PATH;
+  sign out and back in first).
+
+### 2026-11-28 — Desktop app: viewer, keep tools, export, installable .app
+- Files: `app/` (Tauri 2: `src-tauri/{Cargo.toml,build.rs,tauri.conf.json,capabilities/default.json,
+  icons/,src/main.rs}`, `ui/{index.html,src/{main,viewer,keep}.ts,src/style.css}`, `package.json`,
+  `vite.config.ts`, `tsconfig.json`), `crates/bgr-engine/src/preview.rs`, `tests/preview.rs`,
+  `keep.rs` (save), `settings.rs` (preset writer), `render.rs` (`keep_matte`), workspace
+  `Cargo.toml` (member + dev opt-levels), `tools/install-app-mac.sh`.
+- **Design decision (deviates from PLAN §5.1):** the preview does NOT port the matte maths to a
+  WebGL shader. `PreviewSession` runs the export's own Rust code on cached raw mattes; the shader only
+  composites. So preview == export by construction (test: ≤1/255, 8-bit rounding, in random order and
+  at the clip edges). Raw mattes are cached at 16 bits; 8-bit caching gave 2/255 because the
+  smoothstep magnifies rounding.
+- Frames go to the UI over the `bgr://` protocol (`/frame/<n>`, `http://bgr.localhost/` on Windows) as
+  raw RGBA (A = final alpha). Keep mask: UI canvas at video resolution, sent to Rust as raw gray bytes
+  (`set_keep_mask`, u32 w/h header) after each edit; the shader shows the unblurred mask until the
+  engine's frame arrives. Export runs `render::render` on a thread with `export-progress/done/error`
+  events and a cancel flag.
+- macOS GUI apps don't inherit the shell PATH: `main.rs` adds `/opt/homebrew/bin` and `/usr/local/bin`
+  until ffmpeg is bundled (M5). Windows has no such fallback yet: ffmpeg must be on PATH.
+- Built and installed `/Applications/Background Removal.app` (53 MB, model inside, unsigned; locally
+  built, so no Gatekeeper prompt on this Mac). It launches (process seen); the window was not checked
+  visually (no Accessibility permission for Claude).
+- **Owner tested the installed app on their Mac: "App is working well"** (keep tools + export).
+  Not checked by Claude in the GUI. Not done: audio in the preview, a `.bgr` project file, batch, the app build in CI,
+  signing.
+
 ### 2026-11-27 — CI on Windows + macOS
 - Files: `.github/workflows/ci.yml`, `.gitattributes`, `tools/requirements-convert.txt`,
   `crates/bgr-engine/tests/common/mod.rs` (shared `root()` + `model_and_ffmpeg()`), golden/render tests.

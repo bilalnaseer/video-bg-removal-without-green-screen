@@ -116,6 +116,7 @@ fn main() -> Result<()> {
             let opts = RenderOptions {
                 output: output.unwrap_or_else(|| render::default_output(&video)),
                 keep_mask,
+                keep_matte: None,
                 settings,
                 model: find_model(model)?,
                 range: Range { start, duration },

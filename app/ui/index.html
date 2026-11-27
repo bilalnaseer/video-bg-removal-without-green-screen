@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Background Removal</title>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>Background Removal</h1>
+      <p id="fileName" class="file">No video open</p>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="openBtn">Open video…</button>
+    <button id="exportBtn" class="primary" hidden>Export…</button>
+  </div>
+</header>
+
+<main id="start" class="start">
+  <div id="drop" class="drop">
+    <div class="drop-art" aria-hidden="true"></div>
+    <h2>Drop a video here</h2>
+    <p>MP4, MOV or MKV from your camera. The person stays, the wall goes. Mark a laptop or mic to keep them too.</p>
+    <button id="openBtn2" class="primary">Open video…</button>
+    <p id="startStatus" class="status" role="status"></p>
+  </div>
+</main>
+
+<main id="editor" class="editor" hidden>
+  <section class="mon" aria-label="Preview">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="View">
+        <button data-view="0" aria-pressed="true" title="Result (1)">Result</button><button data-view="1" aria-pressed="false" title="Matte (2)">Matte</button><button data-view="2" aria-pressed="false" title="Overlay (3)">Overlay</button>
+      </div>
+      <span class="sep"></span>
+      <div class="seg" role="group" aria-label="Keep-area tool">
+        <button data-tool="pointer" aria-pressed="true" title="Pointer (V)">Pointer</button><button data-tool="brush" aria-pressed="false" title="Brush (B)">Brush</button><button data-tool="box" aria-pressed="false" title="Box (X)">Box</button><button data-tool="polygon" aria-pressed="false" title="Polygon (P)">Polygon</button><button data-tool="lasso" aria-pressed="false" title="Lasso (L)">Lasso</button>
+      </div>
+      <div class="seg" role="group" aria-label="Paint mode">
+        <button data-mode="keep" class="on-key" aria-pressed="true" title="Keep (K)">Keep</button><button data-mode="remove" class="on-cut" aria-pressed="false" title="Remove (R)">Remove</button>
+      </div>
+      <label class="sz" for="size" id="sizeLabel">Size <input type="range" id="size" min="4" max="200" value="40"></label>
+      <button class="ghost" id="undoBtn" title="Undo (Cmd/Ctrl+Z)">Undo</button>
+      <button class="ghost" id="redoBtn" title="Redo (Shift+Cmd/Ctrl+Z)">Redo</button>
+      <span class="spacer"></span>
+      <span id="perf" class="perf"></span>
+    </div>
+    <div class="screen-wrap">
+      <div class="screen" id="screen">
+        <canvas id="gl"></canvas>
+        <canvas id="ov"></canvas>
+        <div class="badge" id="badge"></div>
+        <div class="hint" id="hint"></div>
+      </div>
+    </div>
+    <div class="transport">
+      <button class="ghost icon" id="prevBtn" aria-label="Previous frame" title="Previous frame (←)">◀︎◀︎</button>
+      <button class="ghost icon play" id="playBtn" aria-label="Play" title="Play / pause (Space)">▶</button>
+      <button class="ghost icon" id="nextBtn" aria-label="Next frame" title="Next frame (→)">▶︎▶︎</button>
+      <input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Position">
+      <span class="time" id="time">0:00.00 / 0:00.00</span>
+      <button class="ghost small" id="inBtn" title="Set In point (I)">In</button>
+      <button class="ghost small" id="outBtn" title="Set Out point (O)">Out</button>
+    </div>
+    <div class="rangeline" id="rangeLine" hidden>
+      <span id="rangeText"></span>
+      <button class="ghost small" id="clearRangeBtn" title="Clear In/Out">Clear range</button>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="Effect settings">
+    <fieldset>
+      <legend><h3>Person</h3></legend>
+      <div id="personRows"></div>
+    </fieldset>
+    <fieldset>
+      <legend><h3>Keep areas</h3></legend>
+      <p class="note">Mark objects that never move, like a laptop or a mic, with Brush, Box, Polygon or Lasso above the preview. They stay visible on every frame.</p>
+      <p class="note strong" id="keepStatus">No keep areas</p>
+      <div id="keepRows"></div>
+      <div class="btns">
+        <button id="loadMaskBtn">Load mask…</button>
+        <button id="saveMaskBtn">Save mask…</button>
+        <button id="clearMaskBtn">Clear</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend><h3>Preview background</h3></legend>
+      <div class="opts" role="radiogroup" aria-label="Background">
+        <label><input type="radio" name="bg" value="0" checked>Transparent</label>
+        <label><input type="radio" name="bg" value="1">Colour</label>
+        <label><input type="radio" name="bg" value="2">Blurred</label>
+        <label><input type="radio" name="bg" value="3">Image</label>
+      </div>
+      <div class="row" id="colorRow"><label for="bgColor">Colour</label><input type="color" id="bgColor" value="#1f6feb"></div>
+      <div id="bgRows"></div>
+      <button id="bgImageBtn" class="full">Choose image…</button>
+      <input type="file" id="bgFile" accept="image/*" hidden>
+      <p class="note">Only for checking the edges. The export is always transparent.</p>
+    </fieldset>
+    <fieldset>
+      <legend><h3>Preset</h3></legend>
+      <p class="note" id="presetStatus">Default settings</p>
+      <div class="btns">
+        <button id="loadPresetBtn">Load…</button>
+        <button id="savePresetBtn">Save…</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+    </fieldset>
+  </aside>
+</main>
+
+<dialog id="exportDlg" class="dlg">
+  <form method="dialog" id="exportForm">
+    <h2>Export</h2>
+    <p class="note">ProRes 4444 .mov with transparency and the original audio, for Camtasia.</p>
+    <label class="field">Save to
+      <span class="pathrow"><input type="text" id="exportPath" spellcheck="false"><button type="button" id="exportBrowse">Choose…</button></span>
+    </label>
+    <div class="field">Range
+      <div class="opts">
+        <label><input type="radio" name="range" value="all" checked>Whole clip</label>
+        <label id="rangeOpt"><input type="radio" name="range" value="inout">In to Out</label>
+      </div>
+    </div>
+    <p class="note" id="exportInfo"></p>
+    <div class="btns end">
+      <button type="button" id="exportCancelDlg">Cancel</button>
+      <button type="submit" class="primary" id="exportGo">Export</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="job" id="job" hidden role="status">
+  <div class="jobhead"><strong id="jobTitle">Exporting…</strong><span id="jobStats" class="note"></span></div>
+  <progress id="jobBar" max="1" value="0"></progress>
+  <div class="btns">
+    <button id="jobCancel">Cancel</button>
+    <button id="jobReveal" hidden>Show file</button>
+    <button id="jobClose" hidden>Close</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

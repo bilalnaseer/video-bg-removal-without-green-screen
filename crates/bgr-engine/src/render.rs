@@ -21,6 +21,8 @@ pub struct RenderOptions {
     pub output: PathBuf,
     /// Keep mask PNG; `None` keeps only the person.
     pub keep_mask: Option<PathBuf>,
+    /// Keep mask already in memory (e.g. painted in the app); used instead of `keep_mask`.
+    pub keep_matte: Option<Matte>,
     pub settings: Settings,
     /// The ONNX person model.
     pub model: PathBuf,
@@ -83,9 +85,10 @@ pub fn render(
     let (sw, sh) = processing_size(info.width, info.height);
     let (w, h) = (info.width as usize, info.height as usize);
     let params = MatteParams::new(&opts.settings, sw, info.width);
-    let keep = match &opts.keep_mask {
-        Some(p) => Some(keep::prepare(&keep::load(p)?, w, h, params.keep_sigma)),
-        None => None,
+    let keep = match (&opts.keep_matte, &opts.keep_mask) {
+        (Some(m), _) => Some(keep::prepare(m, w, h, params.keep_sigma)),
+        (None, Some(p)) => Some(keep::prepare(&keep::load(p)?, w, h, params.keep_sigma)),
+        (None, None) => None,
     };
     let mut seg = Segmenter::new(&opts.model)?;
 

@@ -25,3 +25,32 @@ pub fn prepare(mask: &Matte, width: usize, height: usize, keep_sigma: Option<f32
         None => m,
     }
 }
+
+/// Save a keep mask as an 8-bit grayscale PNG (white = keep), the format the web preview and
+/// `render.py` use.
+pub fn save(mask: &Matte, path: &Path) -> Result<()> {
+    image::GrayImage::from_raw(mask.width as u32, mask.height as u32, mask.to_u8())
+        .expect("mask size")
+        .save_with_format(path, image::ImageFormat::Png)
+        .map_err(|source| Error::Image {
+            path: path.to_path_buf(),
+            source,
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_and_load_round_trip() {
+        let mut m = Matte::filled(7, 3, 0.0);
+        m.data[4] = 1.0;
+        m.data[10] = 0.5;
+        let p = std::env::temp_dir().join(format!("bgr-keep-{}.png", std::process::id()));
+        save(&m, &p).unwrap();
+        let back = load(&p).unwrap();
+        std::fs::remove_file(&p).ok();
+        assert_eq!(back.to_u8(), m.to_u8());
+    }
+}
