@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   lints and tests on **Windows and macOS** (unit, golden vs MediaPipe, end-to-end render, CLI smoke
   test) and uploads the `bgr` command-line binaries as build artifacts.
 - `tools/requirements-convert.txt` with pinned converter versions; `.gitattributes`.
+- CI on Windows installs an LGPL ffmpeg build from GitHub Releases (Chocolatey's feed was unreliable).
 - Integration tests fail instead of skipping when `BGR_REQUIRE_MODEL` is set (used in CI).
 
 ### Added

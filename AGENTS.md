@@ -68,8 +68,13 @@ Newest first. One entry per change set.
   hash of the tools; checksum mismatch is only a warning) → `test` matrix `macos-latest`,
   `windows-latest` (fmt, clippy `-D warnings`, `cargo test --release` with `BGR_REQUIRE_MODEL=1`,
   CLI smoke render + ffprobe check, upload `bgr` binaries).
-- ffmpeg in CI: Homebrew on macOS, Chocolatey on Windows (full GPL builds, used for testing only;
-  the shipped app must bundle an LGPL build, PLAN §11).
+- ffmpeg in CI: Homebrew on macOS (GPL build, testing only); on Windows the **LGPL** build
+  `ffmpeg-master-latest-win64-lgpl.zip` from BtbN/FFmpeg-Builds (GitHub Releases). Chocolatey was
+  tried first: its feed returned 504 and `choco` still exited 0, so ffmpeg was silently missing.
+  The BtbN LGPL builds are a candidate for the app's bundled sidecar.
+- First run: macOS ✅ (all tests incl. golden + render, using the ONNX converted on Linux);
+  Windows ❌ only because of the ffmpeg install. The ONNX converted on Linux has a different
+  checksum from the Mac one (warning only); the golden test still passes with it.
 - Cost note: the repo is private, so Actions minutes count against the account's quota (macOS
   minutes ×10, Windows ×2).
 
