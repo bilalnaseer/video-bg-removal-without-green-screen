@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `tools/requirements-convert.txt` with pinned converter versions; `.gitattributes`.
 - CI on Windows installs an LGPL ffmpeg build from GitHub Releases (Chocolatey's feed was unreliable).
 - Integration tests fail instead of skipping when `BGR_REQUIRE_MODEL` is set (used in CI).
+- CI is skipped for commits that only change Markdown files.
 
 ### Added
 - `bgr render VIDEO [KEEP_MASK] [-p preset] [-o out.mov] [--start s] [--duration s] [--model m]`:

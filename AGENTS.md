@@ -75,6 +75,12 @@ Newest first. One entry per change set.
 - First run: macOS ✅ (all tests incl. golden + render, using the ONNX converted on Linux);
   Windows ❌ only because of the ffmpeg install. The ONNX converted on Linux has a different
   checksum from the Mac one (warning only); the golden test still passes with it.
+- **Second run all green** (run 46050636185). Golden vs MediaPipe, mean/p99.9/max in /255:
+  macOS arm64 0.31 / ≤1.8 / ≤4.5; Windows x64 0.33–0.35 / ≤5.1 / ≤8.6. So the Linux-converted
+  ONNX + pyke ORT stays well inside tolerance on both. CLI smoke render (2 s, 720p): macOS runner 18 fps,
+  Windows runner **5.8 fps**. CI VMs are slow, but the matte ops are single-threaded, so `rayon`
+  is the next performance step.
+- CI skips commits that only change `*.md` files (saves minutes).
 - Cost note: the repo is private, so Actions minutes count against the account's quota (macOS
   minutes ×10, Windows ×2).
 
