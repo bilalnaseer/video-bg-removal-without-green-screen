@@ -16,6 +16,7 @@ pub mod error;
 pub mod keep;
 pub mod matte;
 pub mod probe;
+pub mod segment;
 pub mod settings;
 
 pub use error::{Error, Result};

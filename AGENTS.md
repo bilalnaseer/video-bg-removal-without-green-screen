@@ -61,6 +61,31 @@ Requirements on a developer machine: Rust (stable, via rustup), ffmpeg + ffprobe
 
 Newest first. One entry per change set.
 
+### 2026-11-27 — M0 spike (a): model → ONNX → Rust, matches MediaPipe ✅
+- Files: `crates/bgr-engine/src/segment.rs`, `crates/bgr-engine/tests/golden.rs`,
+  `crates/bgr-engine/tests/golden/mp_background_{0000,0050,0100,0150}.png`, `tools/convert_model.py`,
+  `tools/compare_model.py`, `models/checksums.sha256`, `models/README.md`, `Cargo.toml` (`ort`),
+  `error.rs` (`Error::Model`).
+- Model downloaded with the owner's OK (16 MB, Google's MediaPipe model storage).
+- **MediaPipe's CPU recipe** (found by sweeping in `compare_model.py --sweep`): input bilinear resize
+  to 256 with **top-left mapping** (`src = dst·in/out`), normalise `v/127.5−1`, softmax over 6 classes,
+  channel 0 = background, output bilinear resize with **half-pixel mapping**. Python ONNX vs MediaPipe:
+  mean 0.022/255, max 5.3/255 over 20 frames. Other mappings gave max 100–200/255 at edges.
+- Conversion: `tflite2onnx` fails (no SUM op); `tf2onnx` works (needs tensorflow, Python 3.12 venv,
+  kept outside the repo). tflite vs ONNX raw outputs: max 2.4e-5. The 3 nearest Resize nodes used the
+  deprecated `tf_half_pixel_for_nn`; rewritten to `asymmetric`+`floor` (identical for 2× scale).
+- **ORT build differences:** Rust's `ort` 2.0.0-rc.15 links pyke's static ONNX Runtime 1.31.0. With
+  byte-identical inputs it differs from the PyPI wheel (1.31.0 and 1.32.0 alike) by mean 0.05/255,
+  max 9/255 on a few borderline pixels. It's build-level numerics, not our code. So the golden test
+  uses mean < 1, p99.9 < 8, max < 32 (/255). Expect larger gaps with CoreML/DirectML later.
+- Verified: `cargo test --workspace --release` (20 pass, incl. golden), clippy clean.
+- Python envs: `.venv/` (git-ignored, Python 3.12: mediapipe 1.2.3, onnxruntime 1.32, numpy) for
+  `compare_model.py`; the tensorflow conversion venv lived in the session scratchpad. Recreate per
+  the docstrings.
+- Next: M0 spike (b), the ffmpeg pipe from Rust (decode → segment → matte → encode ProRes 4444), which
+  is basically M1's `bgr render`. Then the golden comparison against `render.py`'s output (needs the
+  `.venv` + ffmpeg).
+
 ### 2026-11-27 — Workspace + engine matte maths (PLAN §14 step 1)
 - Files: `Cargo.toml`, `crates/bgr-engine/{Cargo.toml,src/{lib,error,settings,matte,keep,probe}.rs,tests/reference.rs}`,
   `crates/bgr-cli/{Cargo.toml,src/main.rs}`, `tools/fetch_model.sh`, `models/README.md`.

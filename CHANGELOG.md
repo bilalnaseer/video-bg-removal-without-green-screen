@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- `bgr-engine::segment`: runs the person model (MediaPipe selfie multiclass, converted to ONNX)
+  through ONNX Runtime (`ort` crate) with MediaPipe's exact pre/post-processing; returns the
+  background or person confidence at frame size.
+- Golden test `crates/bgr-engine/tests/golden.rs` with 4 MediaPipe masks from
+  `reference/sample.mp4`; the Rust segmenter matches them (mean 0.33/255, p99.9 ≤ 4/255).
+- `tools/convert_model.py`: `.tflite` → `.onnx` conversion, rewrites deprecated Resize modes and
+  records the checksum.
+- `tools/compare_model.py`: compares the ONNX model with MediaPipe and writes golden masks.
+- `models/checksums.sha256` with the checksums of the `.tflite` and `.onnx` models.
+
+### Added
 - Rust workspace (`Cargo.toml`) with two crates: `bgr-engine` and `bgr-cli`.
 - `bgr-engine::settings`: reads the web preview's `bg-removal-preset.json` (unknown keys ignored,
   values clamped to the slider ranges).
