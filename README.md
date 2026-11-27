@@ -10,4 +10,4 @@ for Camtasia. You won't need to install Python or use the terminal.
   - `render.py`: the working render pipeline (ProRes 4444 with alpha)
   - `sample.mp4`, `sample-keep-mask.png`: the test clip and its keep mask
 
-Status: planning. Nothing has been built yet.
+Status: M0/M1 in progress. The Rust engine has the matte maths with tests and a `bgr info` command; segmentation and export are not built yet. See [CHANGELOG.md](CHANGELOG.md).

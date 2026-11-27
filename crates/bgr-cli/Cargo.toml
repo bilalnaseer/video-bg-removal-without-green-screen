@@ -1,0 +1,17 @@
+[package]
+name = "bgr-cli"
+description = "Command-line front end for bgr-engine (replaces reference/render.py)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "bgr"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+bgr-engine = { path = "../bgr-engine" }
+clap.workspace = true
+serde_json.workspace = true

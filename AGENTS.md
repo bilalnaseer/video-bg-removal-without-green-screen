@@ -61,6 +61,23 @@ Requirements on a developer machine: Rust (stable, via rustup), ffmpeg + ffprobe
 
 Newest first. One entry per change set.
 
+### 2026-11-27 — Workspace + engine matte maths (PLAN §14 step 1)
+- Files: `Cargo.toml`, `crates/bgr-engine/{Cargo.toml,src/{lib,error,settings,matte,keep,probe}.rs,tests/reference.rs}`,
+  `crates/bgr-cli/{Cargo.toml,src/main.rs}`, `tools/fetch_model.sh`, `models/README.md`.
+- Toolchain: Rust 1.100 via Homebrew `rustup` (binaries in `/opt/homebrew/opt/rustup/bin`, not on the
+  default PATH; prefix commands with `export PATH=/opt/homebrew/opt/rustup/bin:$PATH`).
+- Verified: `cargo test --workspace` (16 pass), `cargo clippy --workspace --all-targets -D warnings`
+  clean, `bgr info reference/sample.mp4` works.
+- **Temporal blend quirk, mirrored on purpose:** measured ffmpeg `tmix` keeps the full weight sum as
+  the divisor when fewer than 5 frames exist, so the first two output frames fade in from 0
+  (more transparent), and the last two outputs repeat output n−3. `TemporalBlend` reproduces this to
+  stay identical to `render.py`. Fixing it (renormalising at the edges) is a product decision for
+  the owner; it would change results vs the reference.
+- Known approximations vs ffmpeg (to be bounded by the golden test in M1): true Gaussian vs `gblur`
+  IIR, Catmull-Rom vs swscale bicubic, f32 throughout vs 8-bit after every filter.
+- Next: M0 spike (a): run `tools/fetch_model.sh` (not run yet, needs the owner's OK to download the
+  ~16 MB model), convert tflite → ONNX, run it with the `ort` crate, compare to MediaPipe.
+
 ### 2026-11-27 — Removed co-author trailer
 - Rewrote the initial commit to drop its `Co-Authored-By` trailer and force-pushed `main`
   (new SHA `0ab016d`). Added rule 6: no co-author or AI attribution in commits, PRs or comments.
