@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- `AGENTS.md`: commits, PRs and GitHub comments must not carry co-author or AI attribution lines.
+
 ### Added
 - `AGENTS.md` with the rules for working on the repository and an agent log.
 - `CHANGELOG.md` (this file).

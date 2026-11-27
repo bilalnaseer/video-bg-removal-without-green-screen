@@ -23,6 +23,8 @@ exports a transparent ProRes 4444 `.mov` for Camtasia. Built with Rust + Tauri 2
 4. **The matte maths must stay identical** to PLAN.md §2 and `reference/render.py`. Any change to it
    needs updated unit tests and a note in the log.
 5. Respect licences (PLAN.md §11): LGPL ffmpeg only, no GPL components (e.g. Robust Video Matting).
+6. **No co-author or AI attribution** in commits, PR descriptions or GitHub comments: no
+   `Co-Authored-By:` trailers, no "Generated with" lines. Plain messages only.
 
 ## Repository layout (target, see PLAN.md §7)
 
@@ -58,6 +60,10 @@ Requirements on a developer machine: Rust (stable, via rustup), ffmpeg + ffprobe
 ## Agent log
 
 Newest first. One entry per change set.
+
+### 2026-11-27 — Removed co-author trailer
+- Rewrote the initial commit to drop its `Co-Authored-By` trailer and force-pushed `main`
+  (new SHA `0ab016d`). Added rule 6: no co-author or AI attribution in commits, PRs or comments.
 
 ### 2026-11-27 — Repository setup
 - Created `AGENTS.md`, `CHANGELOG.md`, `.gitignore`; initialised git and created the private GitHub
