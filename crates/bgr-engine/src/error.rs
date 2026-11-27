@@ -19,6 +19,10 @@ pub enum Error {
     },
     #[error("{tool} not found on PATH; install ffmpeg (Windows: winget install Gyan.FFmpeg, macOS: brew install ffmpeg)")]
     ToolMissing { tool: &'static str },
+    #[error("ffmpeg: {0}")]
+    Ffmpeg(String),
+    #[error("cancelled")]
+    Cancelled,
     #[error("model error: {0}")]
     Model(String),
     #[error("ffprobe failed for {path}: {message}")]

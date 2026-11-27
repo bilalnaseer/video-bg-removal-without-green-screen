@@ -13,9 +13,11 @@
 //! ```
 
 pub mod error;
+pub mod ffmpeg;
 pub mod keep;
 pub mod matte;
 pub mod probe;
+pub mod render;
 pub mod segment;
 pub mod settings;
 

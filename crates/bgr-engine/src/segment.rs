@@ -13,9 +13,11 @@
 
 use crate::matte::Matte;
 use crate::{Error, Result};
+use ort::environment::Environment;
 use ort::session::Session;
 use ort::value::Tensor;
 use std::path::Path;
+use std::sync::Mutex;
 
 /// Model input/output side length.
 pub const MODEL_SIZE: usize = 256;
@@ -26,10 +28,24 @@ fn model_err(e: impl std::fmt::Display) -> Error {
     Error::Model(e.to_string())
 }
 
+/// ONNX Runtime allows one environment per process; every `Segmenter` shares it.
+fn environment() -> Result<Environment> {
+    static ENV: Mutex<Option<Environment>> = Mutex::new(None);
+    let mut slot = ENV
+        .lock()
+        .map_err(|_| Error::Model("environment lock poisoned".into()))?;
+    if let Some(env) = slot.as_ref() {
+        return Ok(env.clone());
+    }
+    let env = ort::init().with_name("bgr").build().map_err(model_err)?;
+    *slot = Some(env.clone());
+    Ok(env)
+}
+
 /// A loaded segmentation model.
 pub struct Segmenter {
     session: Session,
-    _env: ort::environment::Environment,
+    _env: Environment,
 }
 
 impl Segmenter {
@@ -37,11 +53,11 @@ impl Segmenter {
     pub fn new(model: &Path) -> Result<Self> {
         if !model.is_file() {
             return Err(Error::Model(format!(
-                "model not found: {} (run tools/fetch_model.sh and tools/convert_model.sh)",
+                "model not found: {} (run tools/fetch_model.sh and tools/convert_model.py)",
                 model.display()
             )));
         }
-        let env = ort::init().with_name("bgr").build().map_err(model_err)?;
+        let env = environment()?;
         let session = Session::builder(&env)
             .map_err(model_err)?
             .commit_from_file(model)

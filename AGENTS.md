@@ -61,6 +61,31 @@ Requirements on a developer machine: Rust (stable, via rustup), ffmpeg + ffprobe
 
 Newest first. One entry per change set.
 
+### 2026-11-27 — M0 spike (b) / M1 core: `bgr render` matches `render.py` ✅
+- Files: `crates/bgr-engine/src/{ffmpeg,render}.rs`, `segment.rs` (shared ORT env), `matte.rs`
+  (temporal start fix), `error.rs` (`Ffmpeg`, `Cancelled`), `crates/bgr-engine/tests/render.rs`,
+  `crates/bgr-cli/src/main.rs` (+`ctrlc`), `tools/compare_render.py`.
+- **Correction to the first log entry:** the "fade-in quirk" was wrong. My first measurement
+  started at value 0, which hid it: `tmix` fills missing history with copies of the *first frame*.
+  Re-measured with a non-zero start; `TemporalBlend` now does the same, and the test covers both cases.
+- **`bgr render` vs `render.py` on `sample.mp4` + `sample-keep-mask.png`** (default settings,
+  `tools/compare_render.py`): 200/200 frames; colour bit-identical; alpha mean 0.050/255 on every
+  frame, p99.9 ≈ 10/255, worst pixel 61/255 (a borderline blob beside the mic stand, where the model
+  is ~0.5 and the smoothstep amplifies the ORT-build difference ~4×; looks the same by eye).
+  ~0.14% of pixels differ by more than 8/255.
+- Speed: 200 frames of 720p in 5.0 s (**40 fps**, CPU, Apple Silicon, release build), about the same
+  as render.py. No parallelism (rayon) or GPU providers yet.
+- Fixed: `ort` allows one environment per process; `segment::environment()` shares it (two
+  renders in parallel failed before). Covered by running the render tests in parallel.
+- Verified: `cargo test --workspace --release` (26 pass, 3 runs in a row), clippy clean, CLI error
+  paths (missing video/model, empty range → partial file deleted).
+- Output is `yuva444p12le` when probed. That's how ffmpeg reports ProRes 4444 decoding; we encode
+  from `yuva444p10le` exactly like render.py.
+- Not done yet in M1: a stored golden test against render.py's output (needs the reference .mov,
+  ~200 MB, so it's not committed; regenerate with `tools/compare_render.py`), CI on Windows/macOS,
+  rayon for the matte ops, a progress ETA, the VFR→CFR `fps` filter (PLAN §5.3), and HDR/10-bit
+  detection. Camtasia import is not checked yet (needs the owner).
+
 ### 2026-11-27 — M0 spike (a): model → ONNX → Rust, matches MediaPipe ✅
 - Files: `crates/bgr-engine/src/segment.rs`, `crates/bgr-engine/tests/golden.rs`,
   `crates/bgr-engine/tests/golden/mp_background_{0000,0050,0100,0150}.png`, `tools/convert_model.py`,

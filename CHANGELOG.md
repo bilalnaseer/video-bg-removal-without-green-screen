@@ -7,6 +7,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- `bgr render VIDEO [KEEP_MASK] [-p preset] [-o out.mov] [--start s] [--duration s] [--model m]`:
+  full export to ProRes 4444 `.mov` with alpha and the original audio (PCM), replacing
+  `reference/render.py`. Finds `keep_mask.png` / `bg-removal-preset.json` next to the video like
+  the script, shows progress, stops on Ctrl-C and deletes the partial file.
+- `bgr-engine::render` (pipeline with progress callback and cancel flag, reusable by the app) and
+  `bgr-engine::ffmpeg` (decode/encode commands, stderr captured for error messages).
+- End-to-end tests: 1 s render with audio and a keep mask (codec, pixel format, frame count,
+  audio, non-trivial alpha) and cancel-deletes-partial-file.
+- `tools/compare_render.py`: frame-by-frame alpha/colour comparison of two renders.
+
+### Fixed
+- Flicker smoothing at the start of a clip: ffmpeg's `tmix` fills missing history with copies of
+  the first frame, not zeros. The first two frames are no longer more transparent than the
+  reference.
+- Several segmenters in one process (e.g. preview + export) failed with "only one environment is
+  allowed per process"; they now share one ONNX Runtime environment.
+
+### Added
 - `bgr-engine::segment`: runs the person model (MediaPipe selfie multiclass, converted to ONNX)
   through ONNX Runtime (`ort` crate) with MediaPipe's exact pre/post-processing; returns the
   background or person confidence at frame size.

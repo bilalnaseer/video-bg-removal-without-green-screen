@@ -200,8 +200,8 @@ pub fn shape_person(raw: &Matte, p: &MatteParams) -> Matte {
 /// Streaming centred 5-frame temporal blend, identical in timing to `render.py`'s
 /// `tmix=frames=5 … ,trim=start_frame=2, … ,tpad=stop=2:stop_mode=clone`:
 ///
-/// - output `j` = Σ w·frame[j−2..=j+2] / Σw, where frames before the start count as 0
-///   (so the first two outputs are darker, as in the reference);
+/// - output `j` = Σ w·frame[j−2..=j+2] / Σw, where frames before the start are copies of
+///   the first frame (ffmpeg `tmix` fills its history that way);
 /// - the last two outputs repeat output `n−3`.
 ///
 /// Push frames in order with [`push`](Self::push); call [`finish`](Self::finish) at the
@@ -233,6 +233,10 @@ impl TemporalBlend {
             self.emitted += 1;
             return Some(frame);
         };
+        if self.window.is_empty() {
+            // ffmpeg's tmix starts with its history filled with the first frame.
+            self.window.extend(std::iter::repeat_n(frame.clone(), 4));
+        }
         if self.window.len() == 5 {
             self.window.pop_front();
         }
@@ -434,24 +438,33 @@ mod tests {
         out
     }
 
-    /// Numbers measured with ffmpeg 8 on the same input:
+    /// Numbers measured with ffmpeg 8:
     /// `tmix=frames=5:weights='.25 .5 1 .5 .25',trim=start_frame=2,setpts=PTS-STARTPTS,
-    ///  tpad=stop=2:stop_mode=clone` over gray frames 0,40,80,…,250 → 16,44,80,120,160,197,197,197.
+    ///  tpad=stop=2:stop_mode=clone` over 8 gray frames. The second case starts above 0, which
+    /// shows that missing history is filled with copies of the first frame (not zeros).
     #[test]
     fn temporal_matches_ffmpeg_reference() {
-        let input: Vec<f32> = [0, 40, 80, 120, 160, 200, 240, 250]
-            .iter()
-            .map(|&v| v as f32 / 255.0)
-            .collect();
-        let out = run_temporal(&input, Some(0.5));
-        let want = [16, 44, 80, 120, 160, 197, 197, 197];
-        assert_eq!(out.len(), want.len());
-        for (a, b) in out.iter().zip(want) {
-            assert!(
-                ((a * 255.0) - b as f32).abs() <= 0.5,
-                "{} vs {b}",
-                a * 255.0
-            );
+        let cases: [([u8; 8], [u8; 8]); 2] = [
+            (
+                [0, 40, 80, 120, 160, 200, 240, 250],
+                [16, 44, 80, 120, 160, 197, 197, 197],
+            ),
+            (
+                [100, 140, 180, 200, 220, 240, 250, 60],
+                [116, 142, 172, 198, 219, 216, 216, 216],
+            ),
+        ];
+        for (input, want) in cases {
+            let input: Vec<f32> = input.iter().map(|&v| v as f32 / 255.0).collect();
+            let out = run_temporal(&input, Some(0.5));
+            assert_eq!(out.len(), want.len());
+            for (a, b) in out.iter().zip(want) {
+                assert!(
+                    ((a * 255.0) - b as f32).abs() <= 0.5,
+                    "{} vs {b}",
+                    a * 255.0
+                );
+            }
         }
     }
 
