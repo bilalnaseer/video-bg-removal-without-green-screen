@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep-Object Background Removal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a video team: calm, exact, like an editor's inspector
+   IDEA a green-screen monitor beside an effect inspector, the matte you key is the thing you tune
+   PICTURE the live preview of the clip with the wall gone, laptop and mic kept, drawn large
+   COLOUR graphite monitor, paper or night ground, chroma green for kept areas, magenta for removed
+   TYPE Archivo 800 titles + Inter text
+   LAYOUT laptop: monitor left, inspector right, render steps below; phone: title, monitor, inspector */
+:root{color-scheme:light dark;--bg:light-dark(#f2f3ef,#111315);--ink:light-dark(#15171a,#eceee9);--panel:light-dark(#ffffff,#1a1d20);--line:light-dark(#d6d9d1,#2d3136);--muted:light-dark(#555c63,#a2a8ae);--key:#10b257;--keyink:light-dark(#0b7d3d,#3fd37e);--cut:#e23d7b;--mon:#0c0e10}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4vw,44px);font-weight:800;text-wrap:balance}
+h2{font-size:28px;font-weight:800}
+h3{font-size:17px;font-weight:600;letter-spacing:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;padding-bottom:18px}
+.top p{margin:8px 0 0;color:var(--muted);max-width:62ch}
+.studio{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:0 max(4vw,16px) 8px;max-width:1500px}
+button,.btn{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+button:hover,.btn:hover{border-color:var(--muted)}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+.primary{background:var(--key);border-color:var(--key);color:#04150b;font-weight:600}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.mon{align-self:start;background:var(--mon);border-radius:14px;padding:10px;color:#e8ebe6;display:flex;flex-direction:column;gap:10px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg{display:inline-flex;border:1px solid #2f3439;border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;color:#c9cec9;min-height:40px;padding:0 12px}
+.seg button[aria-pressed=true]{background:#2a3036;color:#fff}
+.seg button.on-key[aria-pressed=true]{background:var(--key);color:#04150b}
+.seg button.on-cut[aria-pressed=true]{background:var(--cut);color:#fff}
+.mon .ghost{background:transparent;border-color:#2f3439;color:#e8ebe6;min-height:40px;padding:0 12px}
+.mon label.sz{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#c9cec9;padding:0 6px}
+.sep{width:1px;height:28px;background:#2f3439;margin:0 4px}
+.screen{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background-color:#2a2d31;background-image:linear-gradient(45deg,#3a3e43 25%,transparent 25%,transparent 75%,#3a3e43 75%),linear-gradient(45deg,#3a3e43 25%,transparent 25%,transparent 75%,#3a3e43 75%);background-size:24px 24px;background-position:0 0,12px 12px}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{touch-action:none}
+.screen.drag{outline:3px dashed var(--key);outline-offset:-6px}
+.badge{position:absolute;left:10px;top:10px;background:rgba(12,14,16,.82);color:#e8ebe6;font-size:13px;padding:4px 10px;border-radius:6px;pointer-events:none}
+.badge:empty{display:none}
+.hint{position:absolute;right:10px;bottom:10px;background:rgba(12,14,16,.82);color:#e8ebe6;font-size:13px;padding:4px 10px;border-radius:6px;pointer-events:none;max-width:70%}
+.hint:empty{display:none}
+.transport{display:flex;gap:12px;align-items:center}
+.transport .ghost{width:44px;justify-content:center;padding:0}
+.time{font-size:14px;color:#c9cec9;white-space:nowrap;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--key);border:2px solid var(--panel);margin-top:-7px;box-shadow:0 0 0 1px var(--keyink)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--key);border:2px solid var(--panel)}
+.mon input[type=range]::-webkit-slider-runnable-track{background:#3a3f45}
+.mon input[type=range]::-moz-range-track{background:#3a3f45}
+.mon input[type=range]::-webkit-slider-thumb{border-color:var(--mon)}
+#scrub{flex:1}
+#size{width:110px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 18px 18px;align-self:start}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:16px 0 6px}
+fieldset:first-child{border-top:0}
+legend{float:left;width:100%;padding:0;margin-bottom:6px}
+legend+*{clear:both}
+.note{font-size:13px;color:var(--muted);margin:2px 0 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;margin-top:6px}
+.row label{font-size:15px;font-weight:500}
+.row output{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row input[type=range]{grid-column:1/-1}
+.row small{grid-column:1/-1;font-size:13px;color:var(--muted);margin-top:-2px}
+select,input[type=color]{font:16px Inter,sans-serif;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0 10px;width:100%}
+input[type=color]{width:64px;padding:4px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 8px}
+.opts label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;cursor:pointer}
+.opts label:has(input:checked){border-color:var(--key);box-shadow:inset 0 0 0 1px var(--key)}
+.opts input{accent-color:var(--key);width:18px;height:18px;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btns>*{flex:1 1 auto;justify-content:center}
+[hidden]{display:none!important}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+.toast.show{opacity:1}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;max-width:1500px;padding-top:28px}
+.how h2{grid-column:1/-1}
+.step{border-top:3px solid var(--key);padding-top:12px}
+.step p{margin:6px 0 0;color:var(--muted);font-size:15px}
+.code{position:relative;margin-top:10px}
+pre{margin:0;background:var(--mon);color:#dfe5df;border-radius:8px;padding:12px 14px;font:13.5px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto}
+.codehead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.codehead h4{margin:0;font:600 15px Inter,sans-serif}
+.codehead button{min-height:36px;padding:0 12px;font-size:14px}
+.code pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.cmds{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.os{display:grid;gap:12px;align-content:start}
+.os h3 span{font:400 14px Inter,sans-serif;color:var(--muted);margin-left:6px}
+.cmdnote{grid-column:1/-1;margin:0;font-size:15px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+.tip{font-size:13px;color:var(--muted);margin:0}
+.why{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;border-top:1px solid var(--line);padding-top:16px}
+.why p{margin:4px 0 0;font-size:15px;color:var(--muted)}
+.sample{font-size:13px;color:var(--muted)}
+@media(max-width:980px){.studio{grid-template-columns:minmax(0,1fr)}.how{grid-template-columns:minmax(0,1fr)}.cmds{grid-template-columns:minmax(0,1fr)}.why{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.mon{padding:6px;border-radius:10px}.sep{display:none}#size{width:80px}.top .btn{flex:1;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div>
+    <h1>Keep-object background removal</h1>
+    <p>Removes the wall but keeps you, plus anything you mark as a keep area, such as a laptop or a mic. Tune the edges here, then render the transparent clip for Camtasia with the saved preset.</p>
+  </div>
+  <div class="btns">
+    <label class="btn primary">Open video<input type="file" id="fileVideo" accept="video/*"></label>
+  </div>
+</header>
+
+<main class="studio">
+  <section class="mon" aria-label="Preview">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="View">
+        <button data-view="0" aria-pressed="true">Result</button><button data-view="1" aria-pressed="false">Matte</button><button data-view="2" aria-pressed="false">Overlay</button>
+      </div>
+      <span class="sep"></span>
+      <div class="seg" role="group" aria-label="Keep-area tool">
+        <button data-tool="off" aria-pressed="true">Pointer</button><button data-tool="brush" aria-pressed="false">Brush</button><button data-tool="box" aria-pressed="false">Box</button><button data-tool="shape" aria-pressed="false">Shape</button>
+      </div>
+      <div class="seg" role="group" aria-label="Paint mode">
+        <button data-paint="1" class="on-key" aria-pressed="true">Keep</button><button data-paint="0" class="on-cut" aria-pressed="false">Remove</button>
+      </div>
+      <label class="sz" for="size">Size <input type="range" id="size" min="4" max="160" value="40"></label>
+      <button class="ghost" id="undo" title="Undo (Cmd/Ctrl+Z)">Undo</button>
+      <button class="ghost" id="clear">Clear keep</button>
+    </div>
+    <div class="screen" id="screen">
+      <canvas id="gl"></canvas><canvas id="ov"></canvas>
+      <div class="badge" id="badge">Loading person model…</div>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div class="transport">
+      <button class="ghost" id="play" aria-label="Play">▶</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position">
+      <span class="time" id="time">0:00.0 / 0:00.0</span>
+    </div>
+    <div class="sample" id="sampleNote">Sample: 8 seconds of MVI_2035 with its laptop and mic keep mask loaded. Drop your own video on the preview to replace it.</div>
+  </section>
+
+  <aside class="panel" aria-label="Effect settings">
+    <fieldset>
+      <legend><h3>Person</h3></legend>
+      <div class="row"><label for="model">Preview model</label></div>
+      <select id="model"><option value="multiclass">Detailed (hair and clothing aware)</option><option value="landscape">Fast</option></select>
+      <div id="personRows"></div>
+    </fieldset>
+    <fieldset>
+      <legend><h3>Keep areas</h3></legend>
+      <p class="note">Mark objects that never move, like a laptop or a mic. They stay visible on every frame.</p>
+      <div id="keepRows"></div>
+      <div class="btns">
+        <label class="btn">Load mask<input type="file" id="fileMask" accept="image/*"></label>
+        <button id="saveMask" data-save>Save mask .png</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend><h3>Preview background</h3></legend>
+      <div class="opts" role="radiogroup" aria-label="Background">
+        <label><input type="radio" name="bg" value="0" checked>Transparent</label>
+        <label><input type="radio" name="bg" value="1">Colour</label>
+        <label><input type="radio" name="bg" value="2">Blurred</label>
+        <label><input type="radio" name="bg" value="3">Image</label>
+      </div>
+      <div class="row" id="colorRow"><label for="bgColor">Colour</label><input type="color" id="bgColor" value="#1f6feb"></div>
+      <div id="bgRows"></div>
+      <label class="btn" id="imgBtn" style="margin-top:8px">Choose image<input type="file" id="fileBg" accept="image/*"></label>
+    </fieldset>
+    <fieldset>
+      <legend><h3>Preset</h3></legend>
+      <div class="btns">
+        <button id="savePreset" class="primary" data-save>Save preset .json</button>
+        <label class="btn">Load preset<input type="file" id="filePreset" accept=".json,application/json"></label>
+        <button id="copyPreset">Copy settings</button>
+        <button id="saveStill" data-save>Save still .png</button>
+        <button id="reset">Reset</button>
+      </div>
+    </fieldset>
+  </aside>
+</main>
+
+<section class="band how">
+  <h2>Render the final clip for Camtasia</h2>
+  <div class="step"><h3>1. Save the preset and the mask</h3><p>Use <b>Save preset .json</b> and <b>Save mask .png</b> once the preview looks right. Load the full-length video first, so the mask matches its size, and save both next to that video.</p></div>
+  <div class="step"><h3>2. Render on Windows or Mac</h3><p>Download the render kit, unzip it to your Downloads folder and run its setup once. Then render each video with one command, below.</p>
+    <div class="btns"><button id="saveKit" class="primary" data-save>Download render kit .zip</button></div></div>
+  <div class="step"><h3>3. Use it in Camtasia</h3><p>Import the .mov (ProRes 4444 with transparency), put it on the track above your background and remove any Background Removal effect from the clip.</p></div>
+  <div class="cmds">
+    <div class="os"><h3>Windows <span>in PowerShell or Terminal</span></h3>
+      <div class="code"><div class="codehead"><h4>Setup, once</h4><button data-copy="winSetup">Copy</button></div>
+<pre id="winSetup">winget install Python.Python.3.12
+cd $env:USERPROFILE\Downloads\bg-removal-kit
+.\setup-windows.bat</pre></div>
+      <div class="code"><div class="codehead"><h4>Render a video</h4><button data-copy="winRun">Copy</button></div>
+<pre id="winRun">cd $env:USERPROFILE\Downloads\bg-removal-kit
+.\render-windows.bat "C:\Videos\MVI_2035.MP4"</pre></div>
+      <p class="tip">Open a new PowerShell window after installing Python. To render, you can also drag the video onto render-windows.bat in File Explorer.</p></div>
+    <div class="os"><h3>Mac <span>in Terminal</span></h3>
+      <div class="code"><div class="codehead"><h4>Setup, once</h4><button data-copy="macSetup">Copy</button></div>
+<pre id="macSetup">brew install python@3.12 ffmpeg
+cd ~/Downloads/bg-removal-kit
+bash setup-mac.sh</pre></div>
+      <div class="code"><div class="codehead"><h4>Render a video</h4><button data-copy="macRun">Copy</button></div>
+<pre id="macRun">cd ~/Downloads/bg-removal-kit
+bash render-mac.sh ~/Movies/MVI_2035.MP4</pre></div>
+      <p class="tip">Drag a file into the Terminal window to paste its full path.</p></div>
+    <p class="cmdnote">Put <b>keep_mask.png</b> and <b>bg-removal-preset.json</b> next to the video; the render finds them there and saves <b>MVI_2035_bg_removed.mov</b> beside it. To render only part of the clip, add <code>--start 28.13 --duration 41.4</code> to the render line.</p>
+  </div>
+  <div class="why">
+    <div><h3>How the effect works</h3><p>Each frame gets a person matte from a segmentation model. Your keep areas are added on top, so objects the person model ignores, such as the laptop, are never cut out. Threshold, softness and grow/shrink shape the person edge; flicker smoothing blends each matte with its neighbours.</p></div>
+    <div><h3>Preview versus final render</h3><p>The render kit runs the same person model and the same settings as this page, on Windows or Mac, so the final clip matches what you tuned here. The preview background is for checking only: the render is always transparent. The kit writes about 3.5 GB of ProRes 4444 per minute of 1080p video.</p></div>
+  </div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+<video id="vid" muted loop playsinline preload="auto" hidden></video>
+
+<script type="module">
+import {FilesetResolver, ImageSegmenter} from './vision_bundle.mjs';
+{
+const $ = id => document.getElementById(id);
+const SET = [
+  {id:'threshold',g:'person',label:'Threshold',min:.05,max:.95,step:.01,def:.5,d:2,hint:'Higher cuts tighter around you'},
+  {id:'softness',g:'person',label:'Edge softness',min:0,max:.45,step:.01,def:.12,d:2},
+  {id:'grow',g:'person',label:'Grow / shrink',min:-12,max:12,step:1,def:0,u:' px',hint:'Negative trims halo, positive recovers hair'},
+  {id:'feather',g:'person',label:'Edge blur',min:0,max:12,step:.5,def:2,u:' px'},
+  {id:'smoothing',g:'person',label:'Flicker smoothing',min:0,max:.9,step:.05,def:.4,d:2},
+  {id:'keepFeather',g:'keep',label:'Keep edge blur',min:0,max:8,step:.5,def:1,u:' px'},
+  {id:'bgBlur',g:'bg',label:'Blur amount',min:2,max:40,step:1,def:18,u:' px'}
+];
+const abs = p => new URL(p, location.href).href;
+const DEF = {model:'multiclass',bgMode:0,bgColor:'#1f6feb'};
+SET.forEach(s => DEF[s.id] = s.def);
+let st = {...DEF};
+try { Object.assign(st, JSON.parse(localStorage.getItem('kobr-settings') || '{}')); } catch (e) {}
+const fmt = (s, v) => (s.d ? (+v).toFixed(s.d) : String(+v)) + (s.u || '');
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+for (const g of ['person','keep','bg']) {
+  $(g + 'Rows').innerHTML = SET.filter(s => s.g === g).map(s => `<div class="row"><label for="${s.id}">${esc(s.label)}</label><output id="${s.id}Out"></output><input type="range" id="${s.id}" min="${s.min}" max="${s.max}" step="${s.step}">${s.hint ? `<small>${esc(s.hint)}</small>` : ''}</div>`).join('');
+}
+const toastEl = $('toast'); let toastT;
+const toast = m => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2600); };
+const persist = () => { try { localStorage.setItem('kobr-settings', JSON.stringify(st)); } catch (e) {} };
+
+/* ---------- WebGL ---------- */
+const glc = $('gl'), ov = $('ov'), octx = ov.getContext('2d');
+const gl = glc.getContext('webgl2', {premultipliedAlpha:false, preserveDrawingBuffer:true, alpha:true});
+const VS = `#version 300 es
+out vec2 uv;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));uv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+const HEAD = `#version 300 es
+precision highp float;in vec2 uv;out vec4 o;uniform vec2 tx;
+vec2 vog(int i,int n){float r=sqrt((float(i)+.5)/float(n));float t=float(i)*2.39996;return r*vec2(cos(t),sin(t));}
+`;
+const FS1 = HEAD + `uniform sampler2D P;uniform float grow,thr,soft;
+void main(){float c=texture(P,uv).r;
+ if(abs(grow)>.01){for(int i=0;i<16;i++){float t=float(i)*.3927;vec2 d=vec2(cos(t),sin(t))*abs(grow)*tx;float a=texture(P,uv+d).r,b=texture(P,uv+d*.5).r;c=grow>0.?max(c,max(a,b)):min(c,min(a,b));}}
+ o=vec4(vec3(smoothstep(thr-soft,thr+soft+.002,c)),1.);}`;
+const FS2 = HEAD + `uniform sampler2D A,Q;uniform float fe,sm,rs;
+void main(){float a=texture(A,uv).r;
+ if(fe>.01){float s=a;for(int i=0;i<24;i++)s+=texture(A,uv+vog(i,24)*fe*tx).r;a=s/25.;}
+ float p=texture(Q,uv).r;o=vec4(vec3(rs>.5?a:mix(a,p,sm)),1.);}`;
+const FS3 = HEAD + `uniform sampler2D V,A,K,B;uniform float kf,blur,view,mode,showK;uniform vec3 col;uniform vec2 bs;
+float keep(vec2 u){float k=texture(K,u).r;if(kf>.01){float s=k;for(int i=0;i<16;i++)s+=texture(K,u+vog(i,16)*kf*tx).r;k=s/17.;}return k;}
+void main(){vec3 f=texture(V,uv).rgb;float kr=texture(K,uv).r;float a=max(texture(A,uv).r,keep(uv));vec3 c;float al=1.;
+ if(view>1.5){c=mix(mix(f,vec3(.89,.24,.48),.55)*.8,f,a);}
+ else if(view>.5){c=vec3(a);}
+ else if(mode<.5){c=f;al=a;}
+ else{vec3 b;if(mode<1.5)b=col;else if(mode<2.5){vec3 s=f;for(int i=0;i<32;i++)s+=texture(V,uv+vog(i,32)*blur*tx).rgb;b=s/33.;}else b=texture(B,(uv-.5)*bs+.5).rgb;c=mix(b,f,a);}
+ if(showK>.5){c=mix(c,vec3(.06,.7,.34),kr*.45);al=max(al,kr*.45);}
+ o=vec4(c,al);}`;
+function mkProg(fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p); const u = {};
+  return {p, u: n => u[n] ?? (u[n] = gl.getUniformLocation(p, n))};
+}
+function mkTex() {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  return t;
+}
+const P1 = mkProg(FS1), P2 = mkProg(FS2), P3 = mkProg(FS3);
+const tVid = mkTex(), tPer = mkTex(), tKeep = mkTex(), tBg = mkTex();
+let tRaw, fRaw, tA = [], fA = [], cur = 0, gw = 0, gh = 0, vw = 0, vh = 0, bgAspect = 1, ready = false;
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+function mkTarget() {
+  const t = mkTex(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gw, gh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  return [t, f];
+}
+function bindT(unit, t, prog, name) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(prog.u(name), unit); }
+function draw(reset) {
+  if (!ready) return;
+  const tx = [1 / vw, 1 / vh];
+  gl.viewport(0, 0, gw, gh); gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fRaw); gl.useProgram(P1.p);
+  bindT(0, tPer, P1, 'P'); gl.uniform2fv(P1.u('tx'), tx);
+  gl.uniform1f(P1.u('grow'), st.grow); gl.uniform1f(P1.u('thr'), st.threshold); gl.uniform1f(P1.u('soft'), st.softness);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const nx = cur ^ 1;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fA[nx]); gl.useProgram(P2.p);
+  bindT(0, tRaw, P2, 'A'); bindT(1, tA[cur], P2, 'Q'); gl.uniform2fv(P2.u('tx'), tx);
+  gl.uniform1f(P2.u('fe'), st.feather); gl.uniform1f(P2.u('sm'), st.smoothing); gl.uniform1f(P2.u('rs'), reset ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); cur = nx;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(P3.p);
+  bindT(0, tVid, P3, 'V'); bindT(1, tA[cur], P3, 'A'); bindT(2, tKeep, P3, 'K'); bindT(3, tBg, P3, 'B');
+  gl.uniform2fv(P3.u('tx'), tx);
+  const ca = gw / gh, bs = bgAspect > ca ? [ca / bgAspect, 1] : [1, bgAspect / ca];
+  gl.uniform2fv(P3.u('bs'), bs);
+  const c = st.bgColor.match(/\w\w/g).map(h => parseInt(h, 16) / 255);
+  gl.uniform3fv(P3.u('col'), c);
+  for (const [n, v] of [['kf', st.keepFeather], ['blur', st.bgBlur], ['view', view], ['mode', st.bgMode], ['showK', showKeep ? 1 : 0]]) gl.uniform1f(P3.u(n), v);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+/* ---------- Person segmentation ---------- */
+const MODELS = {multiclass: ['models/selfie_multiclass.1.b64.txt', 'models/selfie_multiclass.2.b64.txt'], landscape: ['models/selfie_landscape.b64.txt']};
+const modelCache = {};
+async function modelBytes(name) {
+  if (!modelCache[name]) {
+    const parts = await Promise.all(MODELS[name].map(async f => { const r = await fetch(abs(f)); if (!r.ok) throw new Error('model ' + r.status); return r.text(); }));
+    const bin = atob(parts.join('').replace(/\s+/g, ''));
+    const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    modelCache[name] = u;
+  }
+  return modelCache[name];
+}
+let seg = null, fileset = null, lastTs = 0, segMs = 0, perBuf = null;
+async function loadModel() {
+  $('badge').textContent = 'Loading person model…';
+  try {
+    fileset ??= await FilesetResolver.forVisionTasks(abs('wasm'));
+    const bytes = await modelBytes(st.model);
+    const old = seg; seg = null; old?.close();
+    for (const delegate of ['GPU', 'CPU']) {
+      try {
+        seg = await ImageSegmenter.createFromOptions(fileset, {baseOptions: {modelAssetBuffer: bytes.slice(), delegate}, runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false});
+        break;
+      } catch (e) { if (delegate === 'CPU') throw e; }
+    }
+    $('badge').textContent = '';
+    processFrame(true);
+  } catch (e) {
+    console.error(e); $('badge').textContent = 'Person model failed to load. Keep areas still work.';
+  }
+}
+function segment() {
+  if (!seg || video.readyState < 2) return;
+  let ts = performance.now(); if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
+  const t0 = performance.now();
+  seg.segmentForVideo(video, ts, res => {
+    const ms = res.confidenceMasks; if (!ms?.length) return;
+    const m = ms[0], f = m.getAsFloat32Array(), n = f.length, inv = ms.length > 1;
+    if (!perBuf || perBuf.length !== n) perBuf = new Uint8Array(n);
+    for (let i = 0; i < n; i++) perBuf[i] = Math.max(0, Math.min(255, (inv ? 1 - f[i] : f[i]) * 255));
+    gl.bindTexture(gl.TEXTURE_2D, tPer);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, m.width, m.height, 0, gl.RED, gl.UNSIGNED_BYTE, perBuf);
+  });
+  segMs = segMs * .9 + (performance.now() - t0) * .1;
+}
+
+/* ---------- Video ---------- */
+const video = $('vid');
+let isSample = true, resetNext = true, loopOn = false, view = 0, showKeep = false;
+function processFrame(reset) {
+  if (!ready || video.readyState < 2) return;
+  gl.bindTexture(gl.TEXTURE_2D, tVid);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+  segment(); draw(reset || resetNext); resetNext = false;
+}
+function tick() {
+  if (video.paused) { loopOn = false; return; }
+  processFrame(false); updTime();
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(tick); else requestAnimationFrame(tick);
+}
+const kc = document.createElement('canvas'), kctx = kc.getContext('2d', {willReadFrequently: true});
+video.addEventListener('loadedmetadata', () => {
+  vw = video.videoWidth; vh = video.videoHeight;
+  gw = Math.min(vw, 1280); gh = Math.round(vh * gw / vw);
+  glc.width = gw; glc.height = gh; ov.width = vw; ov.height = vh;
+  $('screen').style.aspectRatio = vw + ' / ' + vh;
+  [tRaw, fRaw] = mkTarget(); const a = mkTarget(), b = mkTarget(); tA = [a[0], b[0]]; fA = [a[1], b[1]];
+  const old = kc.width > 1 ? kctx.getImageData(0, 0, kc.width, kc.height) : null;
+  kc.width = vw; kc.height = vh; kctx.fillStyle = '#000'; kctx.fillRect(0, 0, vw, vh);
+  undoStack.length = 0; poly = [];
+  if (isSample) { const im = new Image(); im.onload = () => { kctx.drawImage(im, 0, 0, vw, vh); uploadKeep(); }; im.src = 'sample-keep.png'; }
+  else if (old) toast('New video loaded. Keep areas cleared: mark the objects to keep.');
+  ready = true; uploadKeep();
+});
+video.addEventListener('loadeddata', () => { resetNext = true; processFrame(true); updTime(); });
+video.addEventListener('seeked', () => { resetNext = true; if (video.paused) processFrame(true); });
+video.addEventListener('play', () => { $('play').textContent = '❚❚'; $('play').setAttribute('aria-label', 'Pause'); resetNext = true; if (!loopOn) { loopOn = true; tick(); } });
+video.addEventListener('pause', () => { $('play').textContent = '▶'; $('play').setAttribute('aria-label', 'Play'); });
+video.addEventListener('timeupdate', updTime);
+const clock = t => { t = t || 0; return Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0'); };
+let scrubbing = false;
+function updTime() {
+  $('time').textContent = clock(video.currentTime) + ' / ' + clock(video.duration);
+  if (!scrubbing && video.duration) $('scrub').value = Math.round(video.currentTime / video.duration * 1000);
+}
+$('scrub').addEventListener('input', e => { scrubbing = true; if (video.duration) video.currentTime = e.target.value / 1000 * video.duration; });
+$('scrub').addEventListener('change', () => { scrubbing = false; });
+$('play').addEventListener('click', () => video.paused ? video.play().catch(() => toast('Press play again to start the preview')) : video.pause());
+function openVideo(file) {
+  if (!file || !file.type.startsWith('video/')) { toast('That file is not a video'); return; }
+  isSample = false; $('sampleNote').textContent = 'Previewing ' + file.name + '. Mark the laptop, mic or other fixed objects as keep areas.';
+  video.src = URL.createObjectURL(file); video.load();
+}
+$('fileVideo').addEventListener('change', e => openVideo(e.target.files[0]));
+const scr = $('screen');
+scr.addEventListener('dragover', e => { e.preventDefault(); scr.classList.add('drag'); });
+scr.addEventListener('dragleave', () => scr.classList.remove('drag'));
+scr.addEventListener('drop', e => { e.preventDefault(); scr.classList.remove('drag'); openVideo(e.dataTransfer.files[0]); });
+
+/* ---------- Keep-area painting ---------- */
+let tool = 'off', paint = 1, poly = [], drawing = false, last = null, boxStart = null, hover = null;
+const undoStack = [];
+function pushUndo() { undoStack.push(kctx.getImageData(0, 0, kc.width, kc.height)); if (undoStack.length > 12) undoStack.shift(); }
+function uploadKeep() {
+  if (!ready) return;
+  gl.bindTexture(gl.TEXTURE_2D, tKeep); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, kc);
+  if (video.paused) draw(true);
+}
+const pt = e => { const r = ov.getBoundingClientRect(); return {x: (e.clientX - r.left) / r.width * ov.width, y: (e.clientY - r.top) / r.height * ov.height}; };
+const uiScale = () => ov.width / Math.max(1, ov.getBoundingClientRect().width);
+const ink = () => paint ? '#fff' : '#000';
+function drawOv() {
+  octx.clearRect(0, 0, ov.width, ov.height);
+  if (tool === 'off') return;
+  const s = uiScale(), col = paint ? '#3fd37e' : '#ff5c95';
+  octx.lineWidth = 2 * s; octx.strokeStyle = col; octx.fillStyle = col;
+  if (tool === 'brush' && hover) { octx.beginPath(); octx.arc(hover.x, hover.y, +$('size').value * s / 2, 0, 7); octx.stroke(); }
+  if (tool === 'box' && boxStart && hover) { octx.setLineDash([8 * s, 6 * s]); octx.strokeRect(boxStart.x, boxStart.y, hover.x - boxStart.x, hover.y - boxStart.y); octx.setLineDash([]); }
+  if (tool === 'shape' && poly.length) {
+    octx.beginPath(); poly.forEach((p, i) => i ? octx.lineTo(p.x, p.y) : octx.moveTo(p.x, p.y));
+    if (hover) octx.lineTo(hover.x, hover.y); octx.stroke();
+    poly.forEach((p, i) => { octx.beginPath(); octx.arc(p.x, p.y, (i ? 4 : 7) * s, 0, 7); octx.fill(); });
+  }
+}
+function stroke(a, b) {
+  const w = +$('size').value * uiScale();
+  kctx.strokeStyle = kctx.fillStyle = ink(); kctx.lineWidth = w; kctx.lineCap = kctx.lineJoin = 'round';
+  kctx.beginPath(); kctx.moveTo(a.x, a.y); kctx.lineTo(b.x + .01, b.y); kctx.stroke(); uploadKeep();
+}
+function closePoly() {
+  const pts = poly.filter((p, i) => !i || Math.hypot(p.x - poly[i - 1].x, p.y - poly[i - 1].y) > 3);
+  if (pts.length > 2) { pushUndo(); kctx.fillStyle = ink(); kctx.beginPath(); pts.forEach((p, i) => i ? kctx.lineTo(p.x, p.y) : kctx.moveTo(p.x, p.y)); kctx.closePath(); kctx.fill(); uploadKeep(); }
+  poly = []; drawOv(); setHint();
+}
+ov.addEventListener('pointerdown', e => {
+  if (tool === 'off' || !ready) return;
+  ov.setPointerCapture(e.pointerId); const p = pt(e); hover = p;
+  if (tool === 'brush') { pushUndo(); drawing = true; last = p; stroke(p, p); }
+  else if (tool === 'box') { boxStart = p; drawing = true; }
+  else if (tool === 'shape') { if (poly.length > 2 && Math.hypot(p.x - poly[0].x, p.y - poly[0].y) < 14 * uiScale()) closePoly(); else { poly.push(p); setHint(); } }
+  drawOv();
+});
+ov.addEventListener('pointermove', e => {
+  if (tool === 'off') return; const p = pt(e); hover = p;
+  if (drawing && tool === 'brush') { stroke(last, p); last = p; }
+  drawOv();
+});
+ov.addEventListener('pointerup', () => {
+  if (drawing && tool === 'box' && boxStart && hover) {
+    pushUndo(); kctx.fillStyle = ink();
+    kctx.fillRect(Math.min(boxStart.x, hover.x), Math.min(boxStart.y, hover.y), Math.abs(hover.x - boxStart.x), Math.abs(hover.y - boxStart.y)); uploadKeep();
+  }
+  drawing = false; boxStart = null; drawOv();
+});
+ov.addEventListener('pointerleave', () => { if (!drawing) { hover = null; drawOv(); } });
+ov.addEventListener('dblclick', () => { if (tool === 'shape') closePoly(); });
+function setHint() {
+  const h = {off: '', brush: 'Paint over objects to ' + (paint ? 'keep' : 'remove'), box: 'Drag a box to ' + (paint ? 'keep' : 'remove'),
+    shape: poly.length > 2 ? 'Click the first point or press Enter to close' : 'Click around the object’s outline, point by point'}[tool];
+  $('hint').textContent = h;
+}
+function undo() { const d = undoStack.pop(); if (d) { kctx.putImageData(d, 0, 0); uploadKeep(); } else toast('Nothing to undo'); }
+$('undo').addEventListener('click', undo);
+$('clear').addEventListener('click', () => { pushUndo(); kctx.fillStyle = '#000'; kctx.fillRect(0, 0, kc.width, kc.height); uploadKeep(); toast('Keep areas cleared. Undo brings them back.'); });
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === 'Enter' && tool === 'shape') closePoly();
+  else if (e.key === 'Escape') { poly = []; drawOv(); setHint(); }
+  else if (e.key === 'Backspace' && poly.length) { poly.pop(); drawOv(); }
+  else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); $('play').click(); }
+});
+function pressGroup(attr, val) { document.querySelectorAll(`[data-${attr}]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === String(val)))); }
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
+  tool = b.dataset.tool; pressGroup('tool', tool); poly = [];
+  showKeep = tool !== 'off'; ov.style.cursor = tool === 'off' ? 'default' : 'crosshair';
+  setHint(); drawOv(); if (video.paused) draw(true);
+}));
+document.querySelectorAll('[data-paint]').forEach(b => b.addEventListener('click', () => { paint = +b.dataset.paint; pressGroup('paint', paint); setHint(); drawOv(); }));
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { view = +b.dataset.view; pressGroup('view', view); if (video.paused) draw(true); }));
+$('fileMask').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f || !ready) return;
+  const im = new Image();
+  im.onload = () => {
+    pushUndo(); const c = document.createElement('canvas'); c.width = kc.width; c.height = kc.height;
+    const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const v = (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11) * p[i + 3] / 255; p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; }
+    kctx.putImageData(d, 0, 0); uploadKeep(); toast('Keep mask loaded');
+  };
+  im.src = URL.createObjectURL(f); e.target.value = '';
+});
+
+/* ---------- Settings UI ---------- */
+function syncUI() {
+  for (const s of SET) { $(s.id).value = st[s.id]; $(s.id + 'Out').textContent = fmt(s, st[s.id]); }
+  $('model').value = st.model; $('bgColor').value = st.bgColor;
+  document.querySelectorAll('input[name=bg]').forEach(r => r.checked = +r.value === +st.bgMode);
+  $('colorRow').hidden = +st.bgMode !== 1; $('bgBlur').closest('.row').hidden = +st.bgMode !== 2; $('imgBtn').hidden = +st.bgMode !== 3;
+}
+function changed() { persist(); syncUI(); if (video.paused) draw(true); }
+for (const s of SET) $(s.id).addEventListener('input', e => { st[s.id] = +e.target.value; changed(); });
+document.querySelectorAll('input[name=bg]').forEach(r => r.addEventListener('change', () => { st.bgMode = +r.value; changed(); }));
+$('bgColor').addEventListener('input', e => { st.bgColor = e.target.value; changed(); });
+$('model').addEventListener('change', e => { st.model = e.target.value; persist(); loadModel(); });
+$('fileBg').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return; const im = new Image();
+  im.onload = () => { gl.bindTexture(gl.TEXTURE_2D, tBg); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); bgAspect = im.width / im.height; if (video.paused) draw(true); };
+  im.src = URL.createObjectURL(f);
+});
+$('reset').addEventListener('click', () => { const keep = {model: st.model}; st = {...DEF, ...keep}; changed(); toast('Settings reset to defaults'); });
+const preset = () => {
+  const o = {effect: 'keep-object-background-removal', version: 1};
+  for (const s of SET) o[s.id] = st[s.id];
+  Object.assign(o, {previewModel: st.model, previewBackground: ['transparent', 'colour', 'blurred', 'image'][st.bgMode], previewColour: st.bgColor, videoSize: [vw, vh]});
+  return JSON.stringify(o, null, 2);
+};
+$('filePreset').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const o = JSON.parse(await f.text());
+    for (const s of SET) if (typeof o[s.id] === 'number') st[s.id] = Math.min(s.max, Math.max(s.min, o[s.id]));
+    if (/^#[0-9a-f]{6}$/i.test(o.previewColour || '')) st.bgColor = o.previewColour;
+    const bi = ['transparent', 'colour', 'blurred', 'image'].indexOf(o.previewBackground); if (bi >= 0) st.bgMode = bi;
+    if (MODELS[o.previewModel] && o.previewModel !== st.model) { st.model = o.previewModel; loadModel(); }
+    changed(); toast('Preset loaded');
+  } catch (err) { toast('That file is not a valid preset'); }
+  e.target.value = '';
+});
+async function copy(text, label) {
+  try { await navigator.clipboard.writeText(text); toast(label + ' copied'); } catch (e) { toast('Copy was blocked by the browser'); }
+}
+$('copyPreset').addEventListener('click', () => copy(preset(), 'Settings'));
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copy($(b.dataset.copy).textContent, 'Command')));
+
+
+/* ---------- Render kit (.zip, stored) ---------- */
+const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), d = f.data, crc = crc32(d);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [8, 0, 2], [14, crc, 4], [18, d.length, 4], [22, d.length, 4], [26, name.length, 2]].forEach(([o, v, n]) => n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    h.setUint16(12, 0x5B21, true); h.setUint16(10, 0x0000, true);
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [16, crc, 4], [20, d.length, 4], [24, d.length, 4], [28, name.length, 2], [42, off, 4]].forEach(([o, v, n]) => n === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    c.setUint16(14, 0x5B21, true);
+    parts.push(h, name, d); central.push(c, name); off += 30 + name.length + d.length;
+  }
+  const size = central.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, size, 4], [16, off, 4]].forEach(([o, v, n]) => n === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...central, e], {type: 'application/zip'});
+}
+$('saveKit').addEventListener('click', async () => {
+  const btn = $('saveKit'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Building kit…';
+  try {
+    const txt = async f => { const r = await fetch(abs('kit/' + f)); if (!r.ok) throw new Error(f); return new Uint8Array(await r.arrayBuffer()); };
+    const files = [];
+    for (const [name, src] of [['render.py', 'render.py.txt'], ['setup-windows.bat', 'setup-windows.bat.txt'], ['render-windows.bat', 'render-windows.bat.txt'], ['setup-mac.sh', 'setup-mac.sh.txt'], ['render-mac.sh', 'render-mac.sh.txt'], ['README.txt', 'README.txt']]) files.push({name: name, data: await txt(src)});
+    files.push({name: 'models/selfie_multiclass.tflite', data: await modelBytes('multiclass')});
+    files.push({name: 'models/selfie_landscape.tflite', data: await modelBytes('landscape')});
+    files.push({name: 'bg-removal-preset.json', data: new TextEncoder().encode(preset())});
+    await save('bg-removal-kit.zip', makeZip(files));
+  } catch (e) { toast('Could not build the kit: ' + e.message); }
+  btn.disabled = false; btn.textContent = label;
+});
+
+/* ---------- Saving files ---------- */
+let dl = null;
+const embedded = !!window.claude?.use;
+async function save(name, data) {
+  if (dl) {
+    try { await dl.save({filename: name, data}); toast('Saved ' + name); }
+    catch (e) { toast(e?.code === 'declined' ? 'Save cancelled' : 'Could not save ' + name); }
+  } else if (!embedded) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = name; a.click();
+  } else toast('Saving files is not available in this view. Use Copy settings instead.');
+}
+const blobOf = c => new Promise(r => c.toBlob(r, 'image/png'));
+$('savePreset').addEventListener('click', () => save('bg-removal-preset.json', preset()));
+$('saveMask').addEventListener('click', async () => save('keep_mask.png', await blobOf(kc)));
+$('saveStill').addEventListener('click', async () => { draw(true); save('preview_still.png', await blobOf(glc)); });
+if (embedded) {
+  document.querySelectorAll('[data-save]').forEach(b => b.disabled = true);
+  window.claude.use('downloads').then(d => { dl = d; document.querySelectorAll('[data-save]').forEach(b => { b.disabled = !d; b.hidden = !d; }); }).catch(() => document.querySelectorAll('[data-save]').forEach(b => b.hidden = true));
+}
+
+/* ---------- Start ---------- */
+syncUI(); setHint();
+video.src = 'sample.mp4';
+loadModel();
+setInterval(() => { if (!video.paused && seg) $('badge').textContent = ''; }, 2000);
+}
+</script>
+</body>
+</html>

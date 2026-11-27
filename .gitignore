@@ -1,0 +1,25 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Rust
+/target/
+**/target/
+
+# Node / UI
+node_modules/
+dist/
+
+# Tauri sidecars (fetched in CI / by scripts)
+app/src-tauri/binaries/
+
+# Models (fetched by tools/, verified by checksum)
+models/*.tflite
+models/*.onnx
+
+# Outputs and local files
+*_bg_removed.mov
+/out/
+.env
+.venv/
+__pycache__/
