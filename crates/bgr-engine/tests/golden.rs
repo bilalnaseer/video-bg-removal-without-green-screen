@@ -10,12 +10,9 @@
 //! probabilities as raw little-endian f32 files for comparison with Python.
 
 use bgr_engine::segment::Segmenter;
-use std::path::PathBuf;
+mod common;
+use common::{model_and_ffmpeg, root};
 use std::process::Command;
-
-fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
 
 fn frame(n: usize, w: usize, h: usize) -> Vec<u8> {
     let out = Command::new("ffmpeg")
@@ -31,11 +28,9 @@ fn frame(n: usize, w: usize, h: usize) -> Vec<u8> {
 
 #[test]
 fn onnx_matches_mediapipe_on_sample() {
-    let model = root().join("models/selfie_multiclass.onnx");
-    if !model.is_file() || Command::new("ffmpeg").arg("-version").output().is_err() {
-        eprintln!("model or ffmpeg missing; skipping golden test");
+    let Some(model) = model_and_ffmpeg("golden") else {
         return;
-    }
+    };
     let mut seg = Segmenter::new(&model).unwrap();
     let (w, h) = (1280, 720);
     for n in [0, 50, 100, 150] {

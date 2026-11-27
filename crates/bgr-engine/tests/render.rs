@@ -5,13 +5,10 @@
 use bgr_engine::ffmpeg::Range;
 use bgr_engine::render::{render, RenderOptions};
 use bgr_engine::Settings;
-use std::path::PathBuf;
+mod common;
+use common::{model_and_ffmpeg, root};
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
-
-fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
 
 fn ffprobe(path: &std::path::Path, entries: &str) -> String {
     let out = Command::new("ffprobe")
@@ -32,11 +29,9 @@ fn ffprobe(path: &std::path::Path, entries: &str) -> String {
 
 #[test]
 fn renders_prores_4444_with_alpha_and_audio() {
-    let model = root().join("models/selfie_multiclass.onnx");
-    if !model.is_file() || Command::new("ffmpeg").arg("-version").output().is_err() {
-        eprintln!("model or ffmpeg missing; skipping render test");
+    let Some(model) = model_and_ffmpeg("render") else {
         return;
-    }
+    };
     let dir = std::env::temp_dir().join(format!("bgr-render-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let input = dir.join("with_audio.mp4");
@@ -118,10 +113,9 @@ fn renders_prores_4444_with_alpha_and_audio() {
 
 #[test]
 fn cancel_deletes_partial_output() {
-    let model = root().join("models/selfie_multiclass.onnx");
-    if !model.is_file() || Command::new("ffmpeg").arg("-version").output().is_err() {
+    let Some(model) = model_and_ffmpeg("render") else {
         return;
-    }
+    };
     let output = std::env::temp_dir().join(format!("bgr-cancel-{}.mov", std::process::id()));
     let opts = RenderOptions {
         video: root().join("reference/sample.mp4"),

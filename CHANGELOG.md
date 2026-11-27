@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- GitHub Actions CI (`.github/workflows/ci.yml`): converts the model once on Linux, then builds,
+  lints and tests on **Windows and macOS** (unit, golden vs MediaPipe, end-to-end render, CLI smoke
+  test) and uploads the `bgr` command-line binaries as build artifacts.
+- `tools/requirements-convert.txt` with pinned converter versions; `.gitattributes`.
+- Integration tests fail instead of skipping when `BGR_REQUIRE_MODEL` is set (used in CI).
+
+### Added
 - `bgr render VIDEO [KEEP_MASK] [-p preset] [-o out.mov] [--start s] [--duration s] [--model m]`:
   full export to ProRes 4444 `.mov` with alpha and the original audio (PCM), replacing
   `reference/render.py`. Finds `keep_mask.png` / `bg-removal-preset.json` next to the video like

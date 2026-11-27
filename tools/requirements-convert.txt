@@ -1,0 +1,8 @@
+# Pinned versions for tools/convert_model.py (the ONNX checksum in models/checksums.sha256 was
+# produced with these on Python 3.12).
+tensorflow==2.21.0
+tf2onnx==1.17.0
+onnx==1.23.2
+numpy==2.5.5
+protobuf==7.36.2
+flatbuffers==25.12.19

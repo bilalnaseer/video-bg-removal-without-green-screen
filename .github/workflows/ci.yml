@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  model:
+    name: Model (fetch + convert to ONNX)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache converted model
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: models/selfie_multiclass.onnx
+          key: onnx-${{ hashFiles('tools/convert_model.py', 'tools/fetch_model.sh', 'tools/requirements-convert.txt', 'models/checksums.sha256') }}
+
+      - uses: actions/setup-python@v5
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Fetch and convert
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          tools/fetch_model.sh
+          pip install -r tools/requirements-convert.txt
+          python tools/convert_model.py
+          if ! git diff --exit-code models/checksums.sha256; then
+            echo "::warning::ONNX checksum differs from models/checksums.sha256 (converter output is not byte-identical on this platform; the golden test decides)"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onnx-model
+          path: models/selfie_multiclass.onnx
+          retention-days: 7
+
+  test:
+    name: Test (${{ matrix.os }})
+    needs: model
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: onnx-model
+          path: models
+
+      - name: Install ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+
+      - name: Install ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Tool versions
+        run: |
+          rustc --version
+          ffmpeg -version | head -1
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests (unit, golden vs MediaPipe, end-to-end render)
+        env:
+          BGR_REQUIRE_MODEL: "1"
+        run: cargo test --workspace --release -- --nocapture
+
+      - name: CLI smoke test
+        run: |
+          cargo build --release -p bgr-cli
+          ./target/release/bgr render reference/sample.mp4 reference/sample-keep-mask.png --duration 2 -o smoke.mov
+          ffprobe -v error -show_entries stream=codec_name,profile,pix_fmt -of compact smoke.mov | tee probe.txt
+          grep -q "codec_name=prores|profile=4444" probe.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bgr-cli-${{ runner.os }}
+          path: |
+            target/release/bgr
+            target/release/bgr.exe
+          if-no-files-found: ignore
+          retention-days: 14

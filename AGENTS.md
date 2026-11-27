@@ -61,6 +61,18 @@ Requirements on a developer machine: Rust (stable, via rustup), ffmpeg + ffprobe
 
 Newest first. One entry per change set.
 
+### 2026-11-27 — CI on Windows + macOS
+- Files: `.github/workflows/ci.yml`, `.gitattributes`, `tools/requirements-convert.txt`,
+  `crates/bgr-engine/tests/common/mod.rs` (shared `root()` + `model_and_ffmpeg()`), golden/render tests.
+- Jobs: `model` (ubuntu: fetch .tflite → convert with pinned tensorflow/tf2onnx; cached by the
+  hash of the tools; checksum mismatch is only a warning) → `test` matrix `macos-latest`,
+  `windows-latest` (fmt, clippy `-D warnings`, `cargo test --release` with `BGR_REQUIRE_MODEL=1`,
+  CLI smoke render + ffprobe check, upload `bgr` binaries).
+- ffmpeg in CI: Homebrew on macOS, Chocolatey on Windows (full GPL builds, used for testing only;
+  the shipped app must bundle an LGPL build, PLAN §11).
+- Cost note: the repo is private, so Actions minutes count against the account's quota (macOS
+  minutes ×10, Windows ×2).
+
 ### 2026-11-27 — M0 spike (b) / M1 core: `bgr render` matches `render.py` ✅
 - Files: `crates/bgr-engine/src/{ffmpeg,render}.rs`, `segment.rs` (shared ORT env), `matte.rs`
   (temporal start fix), `error.rs` (`Ffmpeg`, `Cancelled`), `crates/bgr-engine/tests/render.rs`,
